@@ -1,3 +1,5 @@
+# Grafana Dashboard Queries for Live-Chat-Analyzer
+
 This document provides a comprehensive list of PromQL queries and corresponding titles for building a Grafana dashboard to monitor the Live-Chat-Analyzer system during load testing.
 
 ---
@@ -53,3 +55,17 @@ Common metrics collected from Spring Boot Actuator endpoints. Filter by `applica
 | **JVM Memory Usage** | `jvm_memory_used_bytes{application="user-server"}` | Shows the JVM heap memory usage for the application. |
 | **System CPU Usage** | `system_cpu_usage{application="user-server"}` | Shows the CPU utilization of the application (value between 0.0 and 1.0). |
 | **Active WebSocket Sessions (Chat-Server Only)** | `tomcat_sessions_active_current_sessions{application="chat-server"}` | Shows the number of active WebSocket sessions connected to the Chat-Server. (Assumes Tomcat-based WebSocket implementation). |
+
+---
+
+### 5. Container Resource Metrics (cAdvisor)
+
+Container-level resource metrics collected directly from the Kubernetes nodes' Kubelet/cAdvisor endpoint.
+
+| Title | PromQL Query | Description |
+| :--- | :--- | :--- |
+| **Pod CPU Usage** | `sum(rate(container_cpu_usage_seconds_total{image!=""}[5m])) by (pod)` | Shows the amount of CPU cores being used by each Pod. |
+| **Pod Memory Usage** | `sum(container_memory_working_set_bytes{image!=""}) by (pod)` | Shows the working set memory usage for each Pod. |
+| **Container Network Receive** | `sum(rate(container_network_receive_bytes_total[5m])) by (pod)` | Shows the rate of network traffic (bytes/sec) being received by each Pod. |
+| **Container Network Transmit** | `sum(rate(container_network_transmit_bytes_total[5m])) by (pod)` | Shows the rate of network traffic (bytes/sec) being transmitted by each Pod. |
+
