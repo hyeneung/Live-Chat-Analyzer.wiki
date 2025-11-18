@@ -1,4 +1,55 @@
-# Live Chat Analyzer - Kubernetes Deployment Plan
+# Deployment to Azure Kubernetes Service (AKS)
+
+This section provides the first steps for deploying the application to Azure Kubernetes Service (AKS).
+
+## Prerequisites for Azure
+
+*   An active Azure Account and Subscription.
+*   [Azure CLI](https://docs.microsoft.com/en-us/cli/azure/install-azure-cli) installed and configured.
+*   `kubectl` command-line tool installed.
+*   Container images (e.g., `hyeneung/user-server`) pushed to a container registry accessible by AKS (like Docker Hub or Azure Container Registry).
+
+## Step 1: Set up Azure Infrastructure
+
+This phase creates the core Azure resources required to run the application.
+
+### 1.1. Login to Azure CLI
+
+Authenticate with Azure. You will be prompted to log in via a web browser.
+
+```bash
+az login
+```
+
+### 1.2. Create a Resource Group
+
+A resource group is a logical container for all your Azure resources.
+
+```bash
+az group create --name LiveChatResourceGroup --location koreacentral
+```
+
+### 1.3. Create the AKS Cluster
+
+Provision a managed Kubernetes cluster with two nodes.
+
+```bash
+az aks create --resource-group LiveChatResourceGroup --name LiveChatAKSCluster --node-count 2 --enable-managed-identity --generate-ssh-keys
+```
+*Note: This process can take several minutes to complete.*
+
+### 1.4. Configure kubectl
+
+Download the cluster configuration and configure `kubectl` to connect to your new AKS cluster.
+
+```bash
+az aks get-credentials --resource-group LiveChatResourceGroup --name LiveChatAKSCluster
+```
+You can verify the connection is successful by running `kubectl get nodes`.
+
+---
+
+# Live Chat Analyzer - Kubernetes Deployment Plan (Local)
 
 This document outlines the step-by-step process for deploying the Live Chat Analyzer application and its infrastructure components to a local Kubernetes cluster (e.g., Docker Desktop Kubernetes). It covers Helm chart installations, Kubernetes configuration management using ConfigMaps and Secrets, and application deployments.
 
@@ -293,5 +344,3 @@ kubectl get services
 ```
 
 *   **Success Criteria:** All expected services (e.g., `mysql`, `redis-master`, `kafka`, `flink-jobmanager-service`, `kafka-connect-service`, `spark-master-service`, `user-server-service`, `chat-server-service`) are listed and have appropriate ClusterIPs.
-
----
