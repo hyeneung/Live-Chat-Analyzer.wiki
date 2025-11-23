@@ -65,6 +65,7 @@ helm install ingress-nginx ingress-nginx/ingress-nginx \
 ```
 helm install ingress-nginx ingress-nginx/ingress-nginx --create-namespace --namespace ingress-basic --set controller.service.annotations."service\.beta\.kubernetes\.io/azure-load-balancer-health-probe-request-path"=/healthz --set controller.service.externalTrafficPolicy=Local
 
+kubectl get svc -n ingress-basic
 
 **Explanation of Helm parameters:**
 *   `helm repo add ingress-nginx ...` and `helm repo update`: Adds and updates the official Helm chart repository for NGINX Ingress Controller.
