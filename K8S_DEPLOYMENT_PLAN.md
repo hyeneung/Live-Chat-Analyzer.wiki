@@ -47,6 +47,39 @@ az aks get-credentials --resource-group LiveChatResourceGroup --name LiveChatAKS
 ```
 You can verify the connection is successful by running `kubectl get nodes`.
 
+### 1.5: Install NGINX Ingress Controller (for Path-based Routing)
+
+To enable path-based routing and consolidate external access for `chat-server` and `user-server` services, we will deploy the NGINX Ingress Controller. This allows us to use a single Azure Load Balancer for multiple services, reducing costs and simplifying management, especially when a custom domain is not available.
+
+First, ensure your Kubernetes services (`chat-server-service`, `user-server-service`) are configured as `type: ClusterIP`. This was addressed by modifying `k8s/chat-server.yaml` and `k8s/user-server.yaml`.
+
+Install the NGINX Ingress Controller using Helm:
+
+```bash
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+helm repo update
+helm install ingress-nginx ingress-nginx/ingress-nginx \
+  --create-namespace --namespace ingress-basic \
+  --set controller.service.annotations."service\.beta\.kubernetes\.io/azure-load-balancer-health-probe-request-path"=/healthz \
+  --set controller.service.externalTrafficPolicy=Local
+```
+
+**Explanation of Helm parameters:**
+*   `helm repo add ingress-nginx ...` and `helm repo update`: Adds and updates the official Helm chart repository for NGINX Ingress Controller.
+*   `--create-namespace --namespace ingress-basic`: Installs the Ingress Controller into a new namespace named `ingress-basic`.
+*   `--set controller.service.annotations."service\.beta\.kubernetes\.io/azure-load-balancer-health-probe-request-path"=/healthz`: This Azure-specific annotation configures the Azure Load Balancer's health probe to correctly check the status of the NGINX Ingress Controller, especially when `externalTrafficPolicy` is set to `Local`.
+*   `--set controller.service.externalTrafficPolicy=Local`: Ensures that the client's source IP address is preserved when traffic reaches the Ingress Controller.
+
+**Verification:**
+Verify that the NGINX Ingress Controller pods are running:
+
+```bash
+kubectl get pods -n ingress-basic -l app.kubernetes.io/name=ingress-nginx
+```
+
+**Reference:** For more details on deploying NGINX Ingress Controller on AKS, refer to the Azure documentation:
+[Create an ingress controller on Azure Kubernetes Service (AKS)](https://learn.microsoft.com/ko-kr/troubleshoot/azure/azure-kubernetes/load-bal-ingress-c/create-unmanaged-ingress-controller?tabs=azure-cli)
+
 ---
 
 # Live Chat Analyzer - Kubernetes Deployment Plan (Local)
@@ -259,7 +292,29 @@ kubectl apply -f k8s/user-server.yaml
 kubectl apply -f k8s/chat-server.yaml
 ```
 
-#### 2.3. Deploy Flink Cluster
+### 2.3. Deploy Ingress Resource for Path-based Routing
+
+After deploying the Ingress Controller and ensuring your application services are `ClusterIP` type, apply the Ingress resource to define the path-based routing rules.
+
+*   **File:** `k8s/ingress.yaml`
+
+```bash
+kubectl apply -f k8s/ingress.yaml
+```
+
+**Verification:**
+1.  **Check Ingress Status:** Get the Public IP of the Ingress Controller. It might take a few minutes for the `ADDRESS` to appear.
+    ```bash
+    kubectl get ingress path-based-ingress
+    ```
+2.  **Test Routing:** Once the `ADDRESS` (Public IP) is available, test the path-based routing:
+    *   `http://<INGRESS_IP>/chat` should route to the `chat-server`.
+    *   `http://<INGRESS_IP>/users` should route to the `user-server`.
+
+**Important Note on Application Context Paths:**
+Ensure that your backend applications (`chat-server` and `user-server`) are configured to correctly handle requests when served under a sub-path (e.g., `/chat`, `/users`). For Spring Boot applications, this typically involves setting a `server.servlet.context-path` property in your application configuration (e.g., `application.yml` or `application.properties`).
+
+#### 2.4. Deploy Flink Cluster
 
 Deploy Flink JobManager and TaskManager.
 
@@ -270,7 +325,7 @@ kubectl apply -f k8s/flink-jobmanager.yaml
 kubectl apply -f k8s/flink-taskmanager.yaml
 ```
 
-#### 2.4. Deploy Flink Sentiment Analyzer Application
+#### 2.5. Deploy Flink Sentiment Analyzer Application
 
 Deploy the Flink Python application.
 
@@ -280,7 +335,7 @@ Deploy the Flink Python application.
 kubectl apply -f k8s/flink-sentiment-analyzer.yaml
 ```
 
-#### 2.5. Deploy Kafka Connect Cluster
+#### 2.6. Deploy Kafka Connect Cluster
 
 Deploy the Kafka Connect service.
 
@@ -290,7 +345,7 @@ Deploy the Kafka Connect service.
 kubectl apply -f k8s/kafka-connect.yaml
 ```
 
-#### 2.6. Deploy Kafka Connect Init Job
+#### 2.7. Deploy Kafka Connect Init Job
 
 Run a Kubernetes Job to register the Cassandra Sink connector.
 
@@ -300,7 +355,7 @@ Run a Kubernetes Job to register the Cassandra Sink connector.
 kubectl apply -f k8s/kafka-connect-init-job.yaml
 ```
 
-#### 2.7. Deploy Spark Cluster
+#### 2.8. Deploy Spark Cluster
 
 Deploy Spark Master and Worker.
 
@@ -311,7 +366,7 @@ kubectl apply -f k8s/spark-master.yaml
 kubectl apply -f k8s/spark-worker.yaml
 ```
 
-#### 2.8. Deploy Spark Summarizer Application
+#### 2.9. Deploy Spark Summarizer Application
 
 Deploy the Spark Python application.
 
