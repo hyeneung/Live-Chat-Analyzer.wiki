@@ -127,7 +127,6 @@ helm install mysql bitnami/mysql \
   --set image.repository=bitnamilegacy/mysql \
   --set primary.persistence.enabled=false # For local development, disable persistence
 ```
-helm install mysql bitnami/mysql --set auth.rootPassword=root_password_shown_in_github --set auth.database=live_chat --set image.repository=bitnamilegacy/mysql --set primary.persistence.enabled=false
 
 *   **Verification:**
     ```bash
@@ -147,8 +146,6 @@ helm install redis bitnami/redis \
   --set image.repository=bitnamilegacy/redis \
   --set master.persistence.enabled=false # For local development, disable persistence
 ```
-
-helm install redis bitnami/redis --set auth.password=Szhj3bfhe4O --set image.repository=bitnamilegacy/redis --set master.persistence.enabled=false
 
 *   **Verification:**
     ```bash
@@ -177,14 +174,32 @@ helm install kafka bitnami/kafka \
   --set controller.resources.requests.memory="1Gi" \
   --set controller.resources.limits.memory="1.5Gi"
 ```
-helm install kafka bitnami/kafka --set listeners.client.protocol=PLAINTEXT --set listeners.interbroker.protocol=PLAINTEXT --set listeners.controller.protocol=PLAINTEXT --set listeners.external.protocol=PLAINTEXT --set sasl.enabled=false --set zookeeper.persistence.enabled=false --set persistence.enabled=false --set replicaCount=1 --set image.repository=bitnamilegacy/kafka --set zookeeper.image.repository=bitnamilegacy/zookeeper --set controller.resources.requests.memory="1Gi" --set controller.resources.limits.memory="1.5Gi"
 
 *   **Verification:**
     ```bash
-    kubectl get pods -l app.kubernetes.io/name=zookeeper
+    kubectl get pods -l app.kubernetes.io/name=zookeeper -w
+    kubectl get pods -l app.kubernetes.io/name=kafka -w
     ```
 
-#### 1.5. Apply Core ConfigMaps
+#### 1.5. Initialize Kafka Topics
+
+Run a Kubernetes Job to create the necessary topics in Kafka. This should be run after the Kafka brokers are available.
+
+*   **File:** `k8s/kafka-topics-init-job.yaml`
+
+```bash
+kubectl apply -f k8s/kafka-topics-init-job.yaml
+```
+
+*   **Verification:** Check the logs of the job pod to ensure topics were created successfully.
+    ```bash
+    # Wait for the job to complete
+    kubectl wait --for=condition=complete job/kafka-topics-init --timeout=120s
+    # Check logs
+    kubectl logs job/kafka-topics-init
+    ```
+
+#### 1.6. Apply Core ConfigMaps
 
 Apply the core ConfigMaps that define configurations for various services, including the Cassandra schema definition.
 
@@ -199,7 +214,7 @@ kubectl apply -f k8s/configmaps.yaml
     kubectl get configmaps user-server-config chat-server-config cassandra-init-schema
     ```
 
-#### 1.6. Apply Core Secrets
+#### 1.7. Apply Core Secrets
 
 Apply the core Secrets that provide sensitive data for various services. Remember to replace placeholder values before applying.
 
@@ -212,13 +227,10 @@ kubectl apply -f k8s/secrets.yaml
 *   **Verification:**
     ```bash
     kubectl get secret cassandra jwt-secret spark-openai-secret
-    kubectl get secret cassandra -o jsonpath='{.data.cassandra-password}' | base64 --decode
-    kubectl get secret jwt-secret -o jsonpath='{.data.jwt-secret-key}' | base64 --decode
-    kubectl get secret spark-openai-secret -o jsonpath='{.data.OPENAI_API_KEY}' | base64 --decode
     ```
     *   **Note:** The `mysql` and `redis` secrets are created by their respective Helm charts.
 
-#### 1.7. Deploy Cassandra
+#### 1.8. Deploy Cassandra
 
 Deploy Cassandra using a custom Kubernetes StatefulSet.
 
@@ -235,7 +247,7 @@ kubectl apply -f k8s/cassandra.yaml
     kubectl get pods -l app=cassandra -w
     ```
 
-#### 1.8. Initialize Cassandra Schema
+#### 1.9. Initialize Cassandra Schema
 
 Run a Kubernetes Job to apply the Cassandra schema using the ConfigMap created earlier.
 
@@ -257,26 +269,32 @@ kubectl apply -f k8s/cassandra-schema-job.yaml
         ```
         Look for "Applying schema..." and an Exit Code of 0.
 
-    2.  **Verify Schema in Cassandra:**
-        Connect to Cassandra using `cqlsh` and verify the `chat_data` keyspace and `messages` table.
-        ```bash
-        kubectl exec -it cassandra-0 -- cqlsh -u cassandra -p cassandra
-        ```
-        Once in `cqlsh`:
-        ```cqlsh
-        DESCRIBE KEYSPACES;
-        USE chat_data;
-        DESCRIBE TABLES;
-        SELECT * FROM messages LIMIT 10;
-        ```
+### Phase 2: Monitoring and Application Deployments
 
-### Phase 2: Application Deployments
-
-This phase deploys the core application services and the Flink, Kafka Connect, and Spark clusters.
+This phase deploys the monitoring stack and the core application services.
 
 **Important Note:** Before proceeding with this phase, ensure you have built and pushed the custom Docker images as outlined in `DOCKER_BUILD_PLAN.md`.
 
-#### 2.1. Deploy `user-server`
+#### 2.1. Deploy Monitoring Stack
+
+Deploy Prometheus for metrics collection, Kafka Exporter to expose Kafka metrics, and Grafana for visualization.
+
+*   **Files:** `k8s/prometheus.yaml`, `k8s/kafka-exporter.yaml`, `k8s/grafana.yaml`
+
+```bash
+kubectl apply -f k8s/prometheus.yaml
+kubectl apply -f k8s/kafka-exporter.yaml
+kubectl apply -f k8s/grafana.yaml
+```
+
+*   **Verification & Access:**
+    *   Check that monitoring pods are running: `kubectl get pods -l app=prometheus,app=kafka-exporter,app=grafana`
+    *   The Grafana service is of type `NodePort`. Find the port and access it via `http://<NODE_IP>:<PORT>` or `http://localhost:<PORT>` if using port-forwarding.
+        ```bash
+        kubectl get svc/grafana-service
+        ```
+
+#### 2.2. Deploy `user-server`
 
 *   **File:** `k8s/user-server.yaml`
 
@@ -284,7 +302,7 @@ This phase deploys the core application services and the Flink, Kafka Connect, a
 kubectl apply -f k8s/user-server.yaml
 ```
 
-#### 2.2. Deploy `chat-server`
+#### 2.3. Deploy `chat-server`
 
 *   **File:** `k8s/chat-server.yaml`
 
@@ -292,7 +310,7 @@ kubectl apply -f k8s/user-server.yaml
 kubectl apply -f k8s/chat-server.yaml
 ```
 
-### 2.3. Deploy Ingress Resource for Path-based Routing
+#### 2.4. Deploy Ingress Resource for Path-based Routing
 
 After deploying the Ingress Controller and ensuring your application services are `ClusterIP` type, apply the Ingress resource to define the path-based routing rules.
 
@@ -302,19 +320,19 @@ After deploying the Ingress Controller and ensuring your application services ar
 kubectl apply -f k8s/ingress.yaml
 ```
 
-**Verification:**
-1.  **Check Ingress Status:** Get the Public IP of the Ingress Controller. It might take a few minutes for the `ADDRESS` to appear.
-    ```bash
-    kubectl get ingress path-based-ingress
-    ```
-2.  **Test Routing:** Once the `ADDRESS` (Public IP) is available, test the path-based routing:
-    *   `http://<INGRESS_IP>/chat` should route to the `chat-server`.
-    *   `http://<INGRESS_IP>/users` should route to the `user-server`.
+*   **Verification:**
+    1.  **Check Ingress Status:** Get the Public IP of the Ingress Controller. It might take a few minutes for the `ADDRESS` to appear.
+        ```bash
+        kubectl get ingress path-based-ingress
+        ```
+    2.  **Test Routing:** Once the `ADDRESS` (Public IP) is available, test the path-based routing:
+        *   `http://<INGRESS_IP>/chat` should route to the `chat-server`.
+        *   `http://<INGRESS_IP>/users` should route to the `user-server`.
 
-**Important Note on Application Context Paths:**
-Ensure that your backend applications (`chat-server` and `user-server`) are configured to correctly handle requests when served under a sub-path (e.g., `/chat`, `/users`). For Spring Boot applications, this typically involves setting a `server.servlet.context-path` property in your application configuration (e.g., `application.yml` or `application.properties`).
+*   **Important Note on Application Context Paths:**
+    Ensure that your backend applications (`chat-server` and `user-server`) are configured to correctly handle requests when served under a sub-path (e.g., `/chat`, `/users`). For Spring Boot applications, this typically involves setting a `server.servlet.context-path` property in your application configuration.
 
-#### 2.4. Deploy Flink Cluster
+#### 2.5. Deploy Flink Cluster
 
 Deploy Flink JobManager and TaskManager.
 
@@ -325,7 +343,7 @@ kubectl apply -f k8s/flink-jobmanager.yaml
 kubectl apply -f k8s/flink-taskmanager.yaml
 ```
 
-#### 2.5. Deploy Flink Sentiment Analyzer Application
+#### 2.6. Deploy Flink Sentiment Analyzer Application
 
 Deploy the Flink Python application.
 
@@ -335,7 +353,7 @@ Deploy the Flink Python application.
 kubectl apply -f k8s/flink-sentiment-analyzer.yaml
 ```
 
-#### 2.6. Deploy Kafka Connect Cluster
+#### 2.7. Deploy Kafka Connect Cluster
 
 Deploy the Kafka Connect service.
 
@@ -345,7 +363,7 @@ Deploy the Kafka Connect service.
 kubectl apply -f k8s/kafka-connect.yaml
 ```
 
-#### 2.7. Deploy Kafka Connect Init Job
+#### 2.8. Deploy Kafka Connect Init Job
 
 Run a Kubernetes Job to register the Cassandra Sink connector.
 
@@ -355,7 +373,7 @@ Run a Kubernetes Job to register the Cassandra Sink connector.
 kubectl apply -f k8s/kafka-connect-init-job.yaml
 ```
 
-#### 2.8. Deploy Spark Cluster
+#### 2.9. Deploy Spark Cluster
 
 Deploy Spark Master and Worker.
 
@@ -366,7 +384,7 @@ kubectl apply -f k8s/spark-master.yaml
 kubectl apply -f k8s/spark-worker.yaml
 ```
 
-#### 2.9. Deploy Spark Summarizer Application
+#### 2.10. Deploy Spark Summarizer Application
 
 Deploy the Spark Python application.
 
@@ -388,7 +406,7 @@ Continuously check the status of all pods until they are in a `Running` or `Comp
 kubectl get pods -w
 ```
 
-*   **Success Criteria:** All pods related to MySQL, Redis, Kafka, Zookeeper, Flink (JobManager, TaskManager, Sentiment Analyzer), Kafka Connect, Spark (Master, Worker, Summarizer), `user-server`, and `chat-server` are running without `CrashLoopBackOff` or `Error` states. Kafka Connect Init Job should show `Completed`.
+*   **Success Criteria:** All pods are running without `CrashLoopBackOff` or `Error` states. All init jobs should show `Completed`.
 
 #### 3.2. Check Service Connectivity
 
@@ -398,4 +416,4 @@ Verify that services are accessible within the cluster.
 kubectl get services
 ```
 
-*   **Success Criteria:** All expected services (e.g., `mysql`, `redis-master`, `kafka`, `flink-jobmanager-service`, `kafka-connect-service`, `spark-master-service`, `user-server-service`, `chat-server-service`) are listed and have appropriate ClusterIPs.
+*   **Success Criteria:** All expected services are listed and have appropriate ClusterIPs or NodePorts.
