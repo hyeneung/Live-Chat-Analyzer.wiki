@@ -14,6 +14,7 @@
 
   여기에서 프로젝트의 특정 부분에 대한 더 자세한 문서를 찾아볼 수 있습니다.
 
-   * [[K8S_DEPLOYMENT_PLAN]]: 쿠버네티스 인프라 배포 전략을 설명합니다.
-   * [[DOCKER_BUILD_PLAN]]: 각 서비스의 Docker 이미지를 빌드하는 계획을 설명합니다.
+   * [[K8S_DEPLOYMENT_PLAN]]: 쿠버네티스 인프라 배포 전략
+   * [[ARCHITECTURE]]: 시스템 구조
+   * [[DOCKER_BUILD_PLAN]]: 각 서비스의 Docker 이미지 빌드 계획
    * [[GRAFANA DASHBOARD QUERIES]]: grafana PromQL 쿼리 목록
