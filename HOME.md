@@ -18,3 +18,4 @@
    * [[ARCHITECTURE]]: 시스템 구조
    * [[DOCKER_BUILD_PLAN]]: 각 서비스의 Docker 이미지 빌드 계획
    * [[GRAFANA DASHBOARD QUERIES]]: grafana PromQL 쿼리 목록
+   * [[Load Test Scenario & Environment Configuration]]: 부하 테스트 실행 환경 및 시나리오
