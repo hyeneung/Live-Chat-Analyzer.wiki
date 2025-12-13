@@ -4,7 +4,7 @@ This document provides a detailed overview of the Live Chat Analyzer system arch
 
 ## System Architecture
 This project is composed of several microservices and a data processing pipeline that work together to provide real-time analysis.
-<img width="1000" height="600" alt="image" src="https://github.com/user-attachments/assets/954a3939-c3ed-482e-9dbb-74a4052a5723" />
+<img width="1000" height="500" alt="image" src="https://github.com/user-attachments/assets/954a3939-c3ed-482e-9dbb-74a4052a5723" />
 
 ## Architecture Diagram (Mermaid)
 
