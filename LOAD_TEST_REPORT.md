@@ -61,13 +61,13 @@ Key Finding: **Scaling Flink Parallelism from 4 to 8** eliminated critical bottl
 
 | Metric | Period 1 (Chat 4 / Flink 4) | Period 2 (Chat 4 / Flink 8) | Period 3 (Chat 2 / Flink 4) | Period 4 (Chat 2 / Flink 8) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Max Users** | 396 | 483 | 483 | **499** |
-| **Flink Backpressure** | **99.8% (Critical)** | 60.3% | 66.1% | **0.0% (Perfect)** |
-| **Flink Processing Lag** | **45,551** | 33,999 | 43,375 | **8,114** |
-| **Cassandra Sink Lag** | 10,844 | 10,433 | 13,845 | **8,115** |
-| **Kafka RPS (Max)** | 203 | 212 | **346** | 82* |
-| **Chat CPU (Per Pod)** | 0.18 cores | 0.12 cores | 0.27 cores | **0.42 cores** |
-| **Chat Memory (Per Pod)** | 109 MB | 76 MB | 124 MB | 26 MB |
+| **Max Users** | 396 | 483 (+22.0%) | 483 (+22.0%) | **499 (+26.0%)** |
+| **Flink Backpressure** | **99.8% (Critical)** | 60.3% (-39.6%) | 66.1% (-33.8%) | **0.0% (Perfect)** |
+| **Flink Processing Lag** | 45,551 | 33,999 (-25.4%) | 43,375 (-4.8%) | **8,114 (-82.2%)** |
+| **Cassandra Sink Lag** | 10,844 | 10,433 (-3.8%) | 13,845 (+27.7%) | **8,115 (-25.2%)** |
+| **Kafka RPS (Max)** | 203 | 212 (+4.4%) | **346 (+70.4%)** | 82* (-59.6%) |
+| **Chat CPU (Per Pod)** | 0.18 cores | 0.12 cores (-33.3%) | 0.27 cores (+50.0%) | **0.42 cores (+133.3%)** |
+| **Chat Memory (Per Pod)** | 109 MB | 76 MB (-30.3%) | 124 MB (+13.8%) | 26 MB (-76.1%) |
 
 *\*Note: The low RPS in Period 4 is a measurement artifact (see Section 5.4).*
 
